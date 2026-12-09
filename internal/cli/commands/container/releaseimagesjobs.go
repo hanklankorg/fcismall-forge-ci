@@ -397,12 +397,20 @@ EXAMPLE:
 			}
 
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
+				cacheDir, err := os.MkdirTemp("", "forge-ci-base-blobs-*")
+				if err != nil {
+					return fmt.Errorf("create base-layer cache directory: %w", err)
+				}
+				defer func() { _ = os.RemoveAll(cacheDir) }()
+
 				registry := ociregistry.NewAnonymous()
 				if !dryrun.Enabled(cmd) {
 					registry = ociregistry.WithAuthFile(cmd.String(flagAuthFile))
 				}
 
-				err := appcontainer.PublishReleaseImages(ctx, registry, dep.SummarySink, os.Stderr, appcontainer.PublishReleaseImagesInput{
+				registry = registry.WithBaseLayerCache(cacheDir)
+
+				err = appcontainer.PublishReleaseImages(ctx, registry, dep.SummarySink, os.Stderr, appcontainer.PublishReleaseImagesInput{
 					SourceDateEpoch:     cienv.SourceDateEpoch(),
 					Plan:                plan,
 					LayoutSources:       sources,
